@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BSI 1870 - Control de Buque</title>
+    <style>
+        :root {
+            --ios-blue: #007aff; --ios-green: #34c759; --ios-red: #ff3b30;
+            --ios-bg: #f2f2f7; --ios-card: #ffffff; --ios-gray: #8e8e93;
+            --ios-gold: #ffcc00;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+            background-color: var(--ios-bg);
+            margin: 0; padding: env(safe-area-inset-top) 15px 40px 15px; color: #000;
+        }
+        .card { background: var(--ios-card); border-radius: 14px; padding: 18px; margin-bottom: 15px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+        h1 { font-size: 20px; text-align: center; margin: 10px 0 20px 0; font-weight: 800; }
+        
+        button { width: 100%; padding: 16px; border-radius: 12px; border: none; font-size: 17px; font-weight: 600; cursor: pointer; margin-top: 10px; transition: opacity 0.2s; }
+        .btn-blue { background: var(--ios-blue); color: white; }
+        .btn-green { background: var(--ios-green); color: white; }
+        .btn-red { background: var(--ios-red); color: white; }
+        .btn-black { background: #1c1c1e; color: white; border: 2px solid var(--ios-gold); }
+        .btn-outline { background: none; color: var(--ios-blue); border: 1.5px solid var(--ios-blue); }
+
+        .input-config { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #d1d1d6; margin-bottom: 10px; font-size: 16px; box-sizing: border-box; }
+
+        .grid-select { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px; margin: 15px 0; }
+        .select-btn { background: #e5e5ea; padding: 14px; border-radius: 10px; text-align: center; font-weight: 600; font-size: 14px; }
+        .select-btn.active { background: var(--ios-blue); color: white; }
+
+        .stats-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 15px; }
+        .stat-item { text-align: center; background: #fff; padding: 12px; border-radius: 14px; }
+        .stat-val { display: block; font-size: 18px; font-weight: 800; color: var(--ios-blue); }
+        .stat-lbl { font-size: 9px; text-transform: uppercase; color: var(--ios-gray); font-weight: 700; }
+
+        .bodega-stats { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 15px; padding: 10px; background: #e9e9eb; border-radius: 10px; }
+        .bodega-pill { background: white; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; border: 1px solid #d1d1d6; }
+        .bodega-pill span { color: var(--ios-blue); }
+
+        .search-input { width: 100%; padding: 16px; border-radius: 12px; border: 2px solid #d1d1d6; font-size: 18px; box-sizing: border-box; text-transform: uppercase; outline: none; }
+        .suggestions { background: white; border-radius: 12px; border: 1px solid #d1d1d6; margin-top: 8px; max-height: 200px; overflow-y: auto; }
+        .suggestion-item { padding: 16px; border-bottom: 1px solid #f2f2f7; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+
+        #resCard { border: 3px solid var(--ios-blue); background: #f0f7ff; }
+        .bodega-tag { background: #1c1c1e; color: white; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; }
+        .btn-undo { color: var(--ios-red); background: none; border: none; font-size: 18px; width: auto; padding: 5px; margin: 0; }
+
+        .hidden { display: none; }
+        textarea { width: 100%; height: 180px; border-radius: 12px; border: 1px solid #d1d1d6; padding: 12px; font-size: 16px; box-sizing: border-box; }
+        
+        .empty-ship-notice { background: #fff3cd; color: #856404; padding: 15px; border-radius: 12px; text-align: center; font-weight: bold; margin-bottom: 15px; border: 1px solid #ffeeba; }
+        
+        .bodega-display { background: #1c1c1e; color: #fff; padding: 15px; border-radius: 14px; text-align: center; margin-bottom: 15px; border-left: 5px solid var(--ios-blue); }
+        .bodega-num { font-size: 32px; font-weight: 900; display: block; color: var(--ios-gold); }
+
+        /* Botón de Emergencia Pequeño */
+        .btn-emergency { background: none; color: var(--ios-red); border: 1px solid var(--ios-red); font-size: 11px; padding: 8px; width: auto; margin: 20px auto 0 auto; display: block; opacity: 0.6; }
+    </style>
+</head>
+<body>
+
+    <h1>🚢 BSI 1870 Logística</h1>
+
+    <div id="vistaCarga" class="card">
+        <h3>Cargar Barco Completo</h3>
+        <textarea id="csvInput" placeholder="EJEMPLO:&#10;BOBINA001 TARRAGONA&#10;BOBINA002 VALENCIA"></textarea>
+        <button class="btn-blue" onclick="cargarBarco()">Cargar Listado</button>
+    </div>
+
+    <div id="vistaConfig" class="card hidden">
+        <h3>Datos del Trabajo</h3>
+        
+        <p class="stat-lbl">Nombre del Buque:</p>
+        <input type="text" id="inputBuque" class="input-config" placeholder="Nombre del barco...">
+
+        <p class="stat-lbl">Nº Lista del Confronta:</p>
+        <input type="text" id="inputLista" class="input-config" placeholder="Ej: 1234/26">
+
+        <p class="stat-lbl">Jornada:</p>
+        <div class="grid-select" id="gridJornadas">
+            <div class="select-btn" onclick="selectItem('jornada', '8-12', this)">8-12</div>
+            <div class="select-btn" onclick="selectItem('jornada', '14-18', this)">14-18</div>
+            <div class="select-btn" onclick="selectItem('jornada', '8-14', this)">8-14</div>
+            <div class="select-btn" onclick="selectItem('jornada', '14-20', this)">14-20</div>
+            <div class="select-btn" onclick="selectItem('jornada', '20-02', this)">20-02</div>
+        </div>
+        
+        <p class="stat-lbl">Bodega inicial:</p>
+        <div class="grid-select" id="gridBodegas">
+            <div class="select-btn" onclick="selectItem('bodega', 'B1', this)">B1</div>
+            <div class="select-btn" onclick="selectItem('bodega', 'B2', this)">B2</div>
+            <div class="select-btn" onclick="selectItem('bodega', 'B3', this)">B3</div>
+            <div class="select-btn" onclick="selectItem('bodega', 'B4', this)">B4</div>
+            <div class="select-btn" onclick="selectItem('bodega', 'B5', this)">B5</div>
+            <div class="select-btn" onclick="selectItem('bodega', 'B6', this)">B6</div>
+            <div class="select-btn" onclick="selectItem('bodega', 'B7', this)">B7</div>
+        </div>
+        <button class="btn-blue" onclick="comenzar()">Empezar Trabajo</button>
+    </div>
+
+    <div id="vistaMain" class="hidden">
+        
+        <div class="bodega-display">
+            <span class="stat-lbl" style="color: #8e8e93;">TRABAJANDO EN BODEGA</span>
+            <span class="bodega-num" id="valBodegaGrande">-</span>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat-item" onclick="cambiarJornadaRapido()">
+                <span class="stat-val" id="valJornada">-</span>
+                <span class="stat-lbl" id="valBuqueDisplay">Barco ✎</span>
+            </div>
+            <div class="stat-item" style="background: #e1f5fe;">
+                <span class="stat-val" id="valTurnoDescargadas">0</span>
+                <span class="stat-lbl">En esta Jornada</span>
+            </div>
+            <div class="stat-item" style="background: #e8f5e9;">
+                <span class="stat-val" id="valTotalDescargadas">0</span>
+                <span class="stat-lbl">Total Buque</span>
+            </div>
+            <div class="stat-item" style="background: #fffbe6;">
+                <span class="stat-val" id="valPendientes">0</span>
+                <span class="stat-lbl">Pendientes</span>
+            </div>
+        </div>
+
+        <div id="avisoBarcoVacio" class="hidden">
+            <div class="empty-ship-notice">✅ BUQUE DESCARGADO COMPLETAMENTE</div>
+            <button class="btn-black" onclick="buqueFinalizado()">🚢 FINALIZAR Y NUEVO BARCO</button>
+        </div>
+
+        <div id="seccionBusqueda">
+            <div class="stat-lbl" style="margin-bottom:5px;">Resumen Turno: <span onclick="mostrarModalBodega()" style="float:right; text-decoration: underline; cursor:pointer;">Cambiar Bodega ✎</span></div>
+            <div id="bodegaStats" class="bodega-stats"></div>
+
+            <div class="card">
+                <input type="text" id="inputManual" class="search-input" placeholder="BUSCAR BOBINA..." oninput="buscar()">
+                <div id="suggestions" class="suggestions hidden"></div>
+            </div>
+        </div>
+
+        <div id="resCard" class="card hidden">
+            <h2 id="resID" style="margin: 0 0 10px 0;">-</h2>
+            <div style="background: #fff; padding: 12px; border-radius: 8px; border: 1px solid #d1e9ff; margin-bottom: 12px;">
+                <span class="stat-lbl">DESTINO</span>
+                <div id="resDest" style="font-size: 18px; font-weight: 700;">-</div>
+            </div>
+            <button class="btn-green" id="btnConfirmar" onclick="registrar()">✅ REGISTRAR EN <span id="btnBodegaTxt"></span></button>
+            <button class="btn-outline" onclick="cerrarRes()">SOLO CONSULTAR</button>
+        </div>
+
+        <div class="card">
+            <h3>Historial del Turno</h3>
+            <div id="listaDescargas" style="font-size: 14px;"></div>
+            <button class="btn-red" style="margin-top:25px;" onclick="confirmarFin()">🏁 CERRAR JORNADA Y EMAIL</button>
+        </div>
+
+        <div class="card" style="margin-top: 40px; border: 1px dashed var(--ios-gray); background: #fafafa;">
+            <h3 style="font-size: 13px; color: var(--ios-gray);">⚙️ ACTUALIZAR LISTADO (CAMBIOS)</h3>
+            <textarea id="csvUpdateInput" style="height: 60px; font-size: 12px;" placeholder="Pegar nuevo listado si hubo cambios..."></textarea>
+            <button class="btn-outline" style="font-size: 13px; padding: 10px; margin-top:5px;" onclick="actualizarListadoIntermedio()">ACTUALIZAR PENDIENTES</button>
+        </div>
+
+        <button class="btn-emergency" onclick="forzarReinicioBarco()">⚠️ REINICIAR Y CARGAR NUEVO BARCO</button>
+    </div>
+
+<script>
+    let stock = {}; let turno = []; let jornada = ""; let bodega = ""; let buque = ""; let numLista = ""; let seleccionado = null;
+    let descargadasTotalCount = 0;
+    const EMAILS = "Xavier.Nicolau.I@bsi1870.net,Carlos.Robles.F@bsi1870.net";
+
+    window.onload = () => {
+        if(localStorage.getItem('bsi_stock')) {
+            stock = JSON.parse(localStorage.getItem('bsi_stock'));
+            turno = JSON.parse(localStorage.getItem('bsi_turno') || "[]");
+            jornada = localStorage.getItem('bsi_jornada_activa');
+            bodega = localStorage.getItem('bsi_bodega_activa');
+            buque = localStorage.getItem('bsi_buque') || "";
+            numLista = localStorage.getItem('bsi_num_lista') || "";
+            descargadasTotalCount = parseInt(localStorage.getItem('bsi_descargadas_total') || "0");
+            if(jornada && bodega) mostrar('vistaMain'); else mostrar('vistaConfig');
+            updateUI();
+        }
+    };
+
+    function mostrar(id) {
+        ['vistaCarga','vistaConfig','vistaMain'].forEach(v => document.getElementById(v).classList.add('hidden'));
+        document.getElementById(id).classList.remove('hidden');
+    }
+
+    function cargarBarco() {
+        const raw = document.getElementById('csvInput').value.trim();
+        if(!raw) return alert("Pega el listado");
+        try {
+            stock = {}; const lineas = raw.split('\n'); let c = 0;
+            lineas.forEach(l => {
+                const limpia = l.trim(); if(!limpia) return;
+                const p = limpia.split(/[,;\t\s]+/);
+                if(p.length >= 1) {
+                    const id = p[0].toUpperCase();
+                    stock[id] = p.length > 1 ? p.slice(1).join(" ") : "S/D";
+                    c++;
+                }
+            });
+            if(c === 0) return alert("No hay códigos válidos.");
+            descargadasTotalCount = 0;
+            localStorage.setItem('bsi_descargadas_total', "0");
+            localStorage.setItem('bsi_stock', JSON.stringify(stock));
+            alert(`✅ ¡Éxito! Cargadas ${c} bobinas.`);
+            mostrar('vistaConfig');
+        } catch(e) { alert("Error: " + e.message); }
+    }
+
+    function selectItem(tipo, val, el) {
+        el.parentElement.querySelectorAll('.select-btn').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+        if(tipo === 'jornada') jornada = val;
+        if(tipo === 'bodega') bodega = val;
+    }
+
+    function comenzar() {
+        buque = document.getElementById('inputBuque').value.trim();
+        numLista = document.getElementById('inputLista').value.trim();
+        if(!buque || !numLista || !jornada || !bodega) return alert("Por favor, rellena todos los campos.");
+        localStorage.setItem('bsi_jornada_activa', jornada);
+        localStorage.setItem('bsi_bodega_activa', bodega);
+        localStorage.setItem('bsi_buque', buque);
+        localStorage.setItem('bsi_num_lista', numLista);
+        mostrar('vistaMain');
+        updateUI();
+    }
+
+    function buscar() {
+        const input = document.getElementById('inputManual').value.trim().toUpperCase();
+        const sugDiv = document.getElementById('suggestions');
+        sugDiv.innerHTML = "";
+        if(!input) { sugDiv.classList.add('hidden'); return; }
+        const matches = Object.keys(stock).filter(id => id.includes(input));
+        if(matches.length > 0) {
+            sugDiv.classList.remove('hidden');
+            matches.slice(0, 8).forEach(id => {
+                const item = document.createElement('div');
+                item.className = 'suggestion-item';
+                item.innerHTML = `<div><b>${id}</b><br><small>${stock[id]}</small></div><span class="bodega-tag">${bodega}</span>`;
+                item.onclick = () => { seleccionado = {id, dest: stock[id]}; abrirResultado(); };
+                sugDiv.appendChild(item);
+            });
+        }
+    }
+
+    function abrirResultado() {
+        document.getElementById('resID').innerText = seleccionado.id;
+        document.getElementById('resDest').innerText = seleccionado.dest;
+        document.getElementById('btnBodegaTxt').innerText = bodega;
+        document.getElementById('resCard').classList.remove('hidden');
+        document.getElementById('suggestions').classList.add('hidden');
+        document.getElementById('inputManual').value = "";
+    }
+
+    function registrar() {
+        const h = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+        turno.push({...seleccionado, bodega, h});
+        descargadasTotalCount++;
+        localStorage.setItem('bsi_turno', JSON.stringify(turno));
+        localStorage.setItem('bsi_descargadas_total', descargadasTotalCount);
+        delete stock[seleccionado.id];
+        localStorage.setItem('bsi_stock', JSON.stringify(stock));
+        updateUI(); cerrarRes();
+    }
+
+    function deshacer(index) {
+        if(confirm("¿Devolver al barco?")) {
+            const item = turno[index];
+            stock[item.id] = item.dest;
+            turno.splice(index, 1);
+            descargadasTotalCount--;
+            localStorage.setItem('bsi_stock', JSON.stringify(stock));
+            localStorage.setItem('bsi_turno', JSON.stringify(turno));
+            localStorage.setItem('bsi_descargadas_total', descargadasTotalCount);
+            updateUI();
+        }
+    }
+
+    function updateUI() {
+        const pendientes = Object.keys(stock).length;
+        document.getElementById('valJornada').innerText = jornada || "-";
+        document.getElementById('valBuqueDisplay').innerText = (buque || "Buque") + " ✎";
+        document.getElementById('valBodegaGrande').innerText = bodega || "-";
+        document.getElementById('valPendientes').innerText = pendientes;
+        document.getElementById('valTotalDescargadas').innerText = descargadasTotalCount;
+        document.getElementById('valTurnoDescargadas').innerText = turno.length;
+
+        const aviso = document.getElementById('avisoBarcoVacio');
+        const buscador = document.getElementById('seccionBusqueda');
+        if (pendientes === 0 && descargadasTotalCount > 0) {
+            aviso.classList.remove('hidden'); buscador.classList.add('hidden');
+        } else {
+            aviso.classList.add('hidden'); buscador.classList.remove('hidden');
+        }
+
+        const conteo = {}; turno.forEach(d => conteo[d.bodega] = (conteo[d.bodega] || 0) + 1);
+        document.getElementById('bodegaStats').innerHTML = Object.keys(conteo).sort().map(b => `<div class="bodega-pill">${b}: <span>${conteo[b]}</span></div>`).join('') || "<small>Sin descargas</small>";
+
+        document.getElementById('listaDescargas').innerHTML = turno.slice().reverse().map((d, i) => {
+            const idx = turno.length - 1 - i;
+            return `<div style="border-bottom:1px solid #eee; padding:8px 0; display:flex; justify-content:space-between; align-items:center;">
+                <div><span class="bodega-tag">${d.bodega}</span> <b>${d.id}</b></div>
+                <div><span style="color:gray; font-size:12px;">${d.h}</span> <button class="btn-undo" onclick="deshacer(${idx})">✕</button></div>
+            </div>`;
+        }).join('');
+    }
+
+    function cerrarRes() { document.getElementById('resCard').classList.add('hidden'); seleccionado = null; }
+    
+    function cambiarJornadaRapido() { 
+        const nB = prompt("Nombre del buque:", buque);
+        const nJ = prompt("Jornada:", jornada);
+        if(nB) { buque = nB; localStorage.setItem('bsi_buque', buque); }
+        if(nJ) { jornada = nJ; localStorage.setItem('bsi_jornada_activa', jornada); }
+        updateUI();
+    }
+    
+    function mostrarModalBodega() { const n = prompt("Cambiar bodega:", bodega); if(n){ bodega=n.toUpperCase(); localStorage.setItem('bsi_bodega_activa', bodega); updateUI(); } }
+
+    function buqueFinalizado() {
+        if(confirm("¿Confirmas que el buque ha terminado?") && confirm("SE BORRARÁ TODO EL HISTORIAL PARA UN NUEVO BARCO. ¿Continuar?")) {
+            localStorage.clear(); location.reload();
+        }
+    }
+
+    function forzarReinicioBarco() {
+        if(confirm("⚠️ ¿FORZAR REINICIO?\nUsa esto si el barco se va sin terminar o quieres cargar un listado nuevo desde cero.")) {
+            if(confirm("¡ATENCIÓN! Se perderán todos los datos del barco actual. ¿Estás seguro?")) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+    }
+
+    function confirmarFin() {
+        if(confirm(`¿Enviar reporte de la jornada ${jornada}?`)) {
+            const fecha = new Date().toLocaleDateString();
+            const conteo = {}; turno.forEach(d => conteo[d.bodega] = (conteo[d.bodega] || 0) + 1);
+            let b = `REPORTE BSI - ${fecha}\n`;
+            b += `BUQUE: ${buque}\n`;
+            b += `LISTA CONFRONTA: ${numLista}\n`;
+            b += `JORNADA: ${jornada}\n\n`;
+            b += `TOTAL JORNADA: ${turno.length}\n`;
+            b += `TOTAL ACUMULADO BUQUE: ${descargadasTotalCount}\n`;
+            b += `PENDIENTES EN BARCO: ${Object.keys(stock).length}\n\n`;
+            b += `RESUMEN POR BODEGAS:\n`;
+            Object.keys(conteo).sort().forEach(k => b += `- Bodega ${k}: ${conteo[k]}\n`);
+            b += `\nDETALLE:\nBODEGA | ID | HORA\n`;
+            turno.forEach(d => b += `${d.bodega} | ${d.id} | ${d.h}\n`);
+            
+            localStorage.removeItem('bsi_turno');
+            localStorage.removeItem('bsi_jornada_activa');
+            localStorage.removeItem('bsi_bodega_activa');
+            window.location.href = `mailto:${EMAILS}?subject=Descarga BSI - ${buque} - ${jornada}&body=${encodeURIComponent(b)}`;
+            setTimeout(() => location.reload(), 1000);
+        }
+    }
+
+    function actualizarListadoIntermedio() {
+        const raw = document.getElementById('csvUpdateInput').value.trim();
+        if(!raw) return alert("Pega el listado");
+        if(confirm("¿Actualizar pendientes?")) {
+            let nuevoStock = {}; 
+            raw.split('\n').forEach(l => {
+                const limpia = l.trim(); if(!limpia) return;
+                const p = limpia.split(/[,;\t\s]+/);
+                if(p.length >= 1) {
+                    const id = p[0].toUpperCase();
+                    if(!turno.some(t => t.id === id)) {
+                        nuevoStock[id] = p.slice(1).join(" ") || "S/D";
+                    }
+                }
+            });
+            stock = nuevoStock;
+            localStorage.setItem('bsi_stock', JSON.stringify(stock));
+            alert(`✅ Actualizado.`);
+            updateUI();
+        }
+    }
+</script>
+</body>
+</html>
